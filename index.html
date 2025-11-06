@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Service Catalog - Interactive Drill-Down</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 38, 73, 0.15);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #002649;
+            color: white;
+            text-align: center;
+            padding: 40px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .breadcrumb {
+            background: #f8f9fa;
+            padding: 15px 25px;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.1em;
+            border-bottom: 2px solid #e0e0e0;
+        }
+        
+        .breadcrumb-item {
+            color: #002649;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        
+        .breadcrumb-item:hover {
+            color: #fcd549;
+            text-decoration: underline;
+        }
+        
+        .breadcrumb-item.active {
+            color: #666;
+            cursor: default;
+            font-weight: 600;
+        }
+        
+        .breadcrumb-separator {
+            color: #999;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            padding: 30px 20px;
+            flex-wrap: wrap;
+            background: white;
+        }
+        
+        .control-btn {
+            background: #fcd549;
+            color: #002649;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 30px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(252, 213, 73, 0.3);
+        }
+        
+        .control-btn:hover {
+            background: #002649;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 38, 73, 0.3);
+        }
+        
+        .search-container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 0 20px 30px;
+            background: white;
+        }
+        
+        .search-box {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 30px;
+            font-size: 1.1em;
+            transition: all 0.3s ease;
+        }
+        
+        .search-box:focus {
+            outline: none;
+            border-color: #fcd549;
+            box-shadow: 0 0 0 3px rgba(252, 213, 73, 0.2);
+        }
+        
+        .content-container {
+            background: #f8f9fa;
+            padding: 40px;
+            min-height: 400px;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid #e0e0e0;
+            position: relative;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(252, 213, 73, 0.4);
+            border-color: #fcd549;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .card-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #002649;
+            padding-right: 10px;
+        }
+        
+        .card-count {
+            background: #fcd549;
+            color: #002649;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        
+        .card-arrow {
+            font-size: 1.5em;
+            color: #fcd549;
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        
+        /* Color coding for departments */
+        .adesa { border-left: 5px solid #1e88e5; }
+        .biz-apps { border-left: 5px solid #26a69a; }
+        .engineering { border-left: 5px solid #e53935; }
+        .infrastructure { border-left: 5px solid #fb8c00; }
+        .people-ops { border-left: 5px solid #00897b; }
+        .reconditioning { border-left: 5px solid #8e24aa; }
+        .rfs { border-left: 5px solid #37474f; }
+        .safe-secure { border-left: 5px solid #d81b60; }
+        .tech-services { border-left: 5px solid #00acc1; }
+        .training { border-left: 5px solid #5d4037; }
+        
+        .items-list {
+            display: grid;
+            gap: 15px;
+        }
+        
+        .item-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            border-left: 4px solid #fcd549;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+        }
+        
+        .item-card:hover {
+            background: #fff8dc;
+            transform: translateX(5px);
+            box-shadow: 0 4px 10px rgba(252, 213, 73, 0.3);
+        }
+        
+        .item-title {
+            font-size: 1.1em;
+            font-weight: 600;
+            color: #002649;
+            margin-bottom: 8px;
+        }
+        
+        .item-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 0.85em;
+            color: #666;
+            flex-wrap: wrap;
+        }
+        
+        .item-meta span {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .no-items {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+            font-size: 1.2em;
+        }
+        
+        .back-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #002649;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .back-button:hover {
+            background: #fcd549;
+            color: #002649;
+            transform: translateX(-5px);
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-top: 5px;
+            font-size: 0.9em;
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚗 IT Service Catalog</h1>
+            <p>Interactive Drill-Down Explorer - Department → Ownership Group → Items</p>
+        </div>
+        
+        <div class="breadcrumb" id="breadcrumb">
+            <span class="breadcrumb-item active">Home</span>
+        </div>
+        
+        <div class="search-container">
+            <input type="text" class="search-box" id="searchBox" placeholder="Search for items, ownership groups, or departments...">
+        </div>
+        
+        <div class="controls">
+            <button class="control-btn" onclick="showAllItems()">View All 184 Items</button>
+        </div>
+        
+        <div class="content-container" id="contentContainer">
+            <!-- Content will be dynamically loaded here -->
+        </div>
+    </div>
+    
+    <script>
+        // Embedded catalog data
+        const catalogData = {
+  "ADESA": {
+    "ADESA": [
+      "ADESA Inspections Portal (Carvana)",
+      "Request V1 Openlane"
+    ],
+    "TS-IAM": [
+      "AMS Account Termination",
+      "Request AutoIMS Access"
+    ],
+    "TS-IAM / ADESA": [
+      "Carvana ADESA Auction Operations Applications",
+      "CARVANA Corporate ADESA - All Site Account"
+    ]
+  },
+  "Biz Apps": {
+    "ADESA – PA – Dev Support": [
+      "Production Datafix",
+      "Salesforce Campaign Support"
+    ],
+    "TS-BA-Coupa": [
+      "Request Coupa Access",
+      "Request Coupa Support"
+    ],
+    "TS-BA-IRC": [
+      "Request Carli Access",
+      "Request Carli Support",
+      "Request IRC Carli Mobile Apps Support"
+    ],
+    "TS-BA-Logistics": [
+      "Logistics/TMS Ad Hoc Service Request",
+      "Request CarTower Support",
+      "Request Logistics Application Support"
+    ],
+    "TS-BA-OracleFinancials": [
+      "Request Oracle Financials Access",
+      "Request Oracle Financials Support"
+    ],
+    "TS-BA-PeopleSoft": [
+      "Request Peoplesoft Support"
+    ],
+    "TS-BA-ServiceNow": [
+      "Request ServiceNow Group Access (Business Applications Only)",
+      "ServiceNow Application Support Request"
+    ],
+    "TS-BA-Tekion": [
+      "Request DMS Support"
+    ],
+    "TS-BA-Workdday": [
+      "Request Workday Support"
+    ],
+    "TS-Coupa": [
+      "Coupa Urgent Support"
+    ]
+  },
+  "Engineering": {
+    "Engineering": [
+      "Manage Engineering Team Group"
+    ],
+    "TS-Database": [
+      "FiveTran Connectors",
+      "Request Ad Hoc Database Task",
+      "Request Database Permissions Change",
+      "Request Database Restore/Recovery",
+      "Request Snowflake Access"
+    ]
+  },
+  "Infrastructure": {
+    "TS - Systems": [
+      "Looker Snowflake Warehouse Request"
+    ],
+    "TS-Cloud": [
+      "Cloud Access Request",
+      "Cloud Decommission",
+      "Cloud Firewall Rules",
+      "Cloud Integration",
+      "Cloud Marketplace Request",
+      "Cloud Monitoring",
+      "Cloud Networking",
+      "Cloud Resource Provisioning",
+      "Cloud Server Provisioning",
+      "Cloud SSL Management",
+      "Cloud Support Consultation",
+      "Get Help (Cloud Support Issue)",
+      "Request Automated Server Build"
+    ],
+    "TS-Endpoint": [
+      "Accommodation Fulfillment Request",
+      "Device Suspension/ Re-Activation Request",
+      "Employee Equipment Return",
+      "EPSON LQ-590II Printer Request",
+      "Google Drive Data Transfer",
+      "IT Hardware Desk Setup",
+      "Market Operations iPad Replenishment",
+      "Reassign Mobile Device",
+      "Report Broken Equipment",
+      "Report Lost/Stolen Equipment",
+      "Report Printing / Scanning Issue",
+      "Request a Desk Phone",
+      "Request Additional Printer",
+      "Request Additional Workstation Tech Equipment",
+      "Request Chrome OS Troubleshooting",
+      "Request Event A/V Setup & Support",
+      "Request Hardware",
+      "Request Hardware (New Hires)",
+      "Request Mobile Application Update (new or existing)",
+      "Request Mobile Device Profile Update (new or existing)",
+      "Request Peripheral",
+      "Request Software Upgrade",
+      "Request to Package Software",
+      "Request TV Telemetry Content",
+      "Request WFH to Office",
+      "Request Workspace ONE Support",
+      "Zoom Room Issue"
+    ],
+    "TS-Endpoint / TS-Systems": [
+      "KTLO Operations Request"
+    ],
+    "TS-Network": [
+      "Request Internet Circuit Add/Change/Disconnect",
+      "Request POTS Line Add/Change/Disconnect"
+    ],
+    "TS-NOC": [
+      "Request API Access Key",
+      "Request Application/Extension Integration",
+      "Request Escalation Policy Help",
+      "Request Existing PRTG Monitor Help",
+      "Request Firewall Rule",
+      "Request Firewall Rule Change",
+      "Request New PRTG Monitor",
+      "Request User Account Help for VictorOps",
+      "Request VictorOps Existing Team Help",
+      "Request VictorOps New Team Help"
+    ],
+    "TS-Systems": [
+      "Create/Modify Existing Zoom Phone Configuration",
+      "Delete Employee Biometric Template from Timeclock System",
+      "General Systems Support Request",
+      "Report Jira Issue",
+      "Report Zoom Phone Issue",
+      "Request Active Directory Service Account",
+      "Request Application Service Account",
+      "Request Change to Standard Hardware/Software Provisioning",
+      "Request Chrome OS URL Whitelist",
+      "Request Community Slack Channel",
+      "Request Directory Folder",
+      "Request Globalscape EFT / SFTP",
+      "Request New Citrix Environment",
+      "Request New Custom Slack Emoji",
+      "Request Okta Integration",
+      "Request Onna Support",
+      "Request Regular Slack Channel or Group",
+      "Request Server Build",
+      "Request Shared Mailbox",
+      "Request ShareFile",
+      "Request Slack Integration",
+      "Request Slack Support",
+      "Request X Drive File Restore",
+      "Time punch information request (Dormakaba)",
+      "Whitelist IP in Okta"
+    ]
+  },
+  "People Ops": {
+    "People Ops": [
+      "Onboarding New Hire -  Advocate I, Trainee, Customer Experience",
+      "Onboarding New Hire -  Advocate I, Trainee, Sell to Carvana",
+      "Onboarding New Hire - Advocate I, Verification",
+      "Onboarding New Hire - Advocate, Customer Experience (ADESA)",
+      "Onboarding New Hire - Specialist, Registration",
+      "Request Mass Onboarding",
+      "Request Onboarding"
+    ]
+  },
+  "Reconditioning": {
+    "ICD-Parts": [
+      "IC Parts Sourcing"
+    ],
+    "INV-IS-PhotoOperations": [
+      "Delete Duplicate or Wholesale Vehicle",
+      "ICMC app functionality request",
+      "Request item not available through Coupa",
+      "Ship Camera Tech"
+    ],
+    "TS-Inspection Center": [
+      "Reconditioning Standards Escalation Review"
+    ],
+    "TS-VMS": [
+      "Repaint Request"
+    ],
+    "TS-VMS-Specialists/ INV-IS-PhotoOperations": [
+      "Get Help (Photo related issue)"
+    ]
+  },
+  "RFS": {
+    "TS-RFS": [
+      "RAKI IT Equipment Recycling Request",
+      "Request Additional Wifi Access",
+      "Request CarFID Rover Mechanical Support",
+      "Request CarFID Support",
+      "Request New CarFID Equipment",
+      "Request RFID / SCM Device Support",
+      "Request RFS Network LV Support"
+    ],
+    "TS-VMS": [
+      "Report VM Audio Issue",
+      "Report VM Camera Issue",
+      "Report VM Data Integrity Issue",
+      "Request New Photo Tech",
+      "Request VM Lighting Change",
+      "Request VM Support",
+      "Structure Damage or Maintenance Request",
+      "Submit a VMS Site Survey"
+    ]
+  },
+  "Safe & Secure": {
+    "Safe & Secure": [
+      "Badge & Building Access Request",
+      "CA-Tag Disassociation Request",
+      "CCTV Footage Request",
+      "False Pretense & Fraudulent Purchase Request",
+      "Genetec Installation Request",
+      "New Equipment Request (Safe and Secure)",
+      "NICB Assistance Request",
+      "Overnight Vehicle Drive Cycle",
+      "Process Team Request",
+      "Report Faulty Equipment (Cameras / Access Control)",
+      "Report Impound/Towed Vehicle",
+      "Request for GOA (Gone on Arrival)",
+      "Request for Motive",
+      "Request for S&S Operations Center Coverage",
+      "Request for Upload Acknowledgement Form/Chain of Custody",
+      "Request Geofence Update",
+      "Request S&S Technology Support",
+      "Safe and Secure Insight Request"
+    ]
+  },
+  "Tech Services": {
+    "TS-IAM": [
+      "Create New Tableau Folder (Creates new Tableau Project)",
+      "Request Access to Directory Folder",
+      "Request Distribution List",
+      "Request Google Sites access",
+      "Request or Modify a Dash Space",
+      "Request Quintiq Access",
+      "Request Tableau Server Access"
+    ],
+    "TS-IAM (main) / TS-Systems / TS- Endpoint": [
+      "Request Name Change"
+    ],
+    "TS-ServiceDesk": [
+      "Fix an Account Problem",
+      "Great Gadget Return - Employee Equipment Return",
+      "IT Communications Request",
+      "Report a Tech Issue",
+      "Report inContact Issue",
+      "Report Integrated Softphone/MAX Agent issue",
+      "Report Network Connectivity Issue",
+      "Report Salesforce Issue",
+      "Request Amazon Connect Support",
+      "Request Application Account Access",
+      "Request Confluence Resource Recovery",
+      "Request Cruise Control (Carvana.com Admin) Access",
+      "Request Multi-factor Authentication Reset",
+      "Request New Software or License",
+      "Request New/Existing Runbook Help",
+      "Request Password Reset / Account Unlock",
+      "Request Quintiq Support",
+      "Request VPN Access"
+    ]
+  },
+  "Training/TS-Common": {
+    "TS-Training": [
+      "Request Tech Services Training"
+    ]
+  }
+};
+    </script>
+    <script>
+        let currentView = 'departments';
+        let currentDepartment = null;
+        let currentOwnershipGroup = null;
+        
+        const departmentClasses = {
+            'ADESA': 'adesa',
+            'Biz Apps': 'biz-apps',
+            'Engineering': 'engineering',
+            'Infrastructure': 'infrastructure',
+            'People Ops': 'people-ops',
+            'Reconditioning': 'reconditioning',
+            'RFS': 'rfs',
+            'Safe & Secure': 'safe-secure',
+            'Tech Services': 'tech-services',
+            'Training/TS-Common': 'training'
+        };
+        
+        // Initialize
+        showDepartments();
+        
+        function showDepartments() {
+            currentView = 'departments';
+            currentDepartment = null;
+            currentOwnershipGroup = null;
+            updateBreadcrumb();
+            
+            const container = document.getElementById('contentContainer');
+            
+            let html = '<div class="grid">';
+            Object.keys(catalogData).sort().forEach(department => {
+                const ownershipGroups = catalogData[department];
+                const deptClass = departmentClasses[department] || '';
+                const itemCount = getDepartmentItemCount(ownershipGroups);
+                const groupCount = Object.keys(ownershipGroups).length;
+                
+                html += `
+                    <div class="card ${deptClass}" onclick="showOwnershipGroups('${department.replace(/'/g, "\\'")}')">
+                        <div class="card-header">
+                            <div class="card-title">${department}</div>
+                            <div class="card-count">${itemCount} items</div>
+                        </div>
+                        <div class="subtitle">${groupCount} ownership group${groupCount !== 1 ? 's' : ''}</div>
+                        <div class="card-arrow">→</div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            
+            container.innerHTML = html;
+        }
+        
+        function showOwnershipGroups(department) {
+            currentView = 'ownership-groups';
+            currentDepartment = department;
+            currentOwnershipGroup = null;
+            updateBreadcrumb();
+            
+            const container = document.getElementById('contentContainer');
+            const ownershipGroups = catalogData[department];
+            const deptClass = departmentClasses[department] || '';
+            
+            let html = `<button class="back-button" onclick="showDepartments()">← Back to Departments</button>`;
+            html += '<div class="grid">';
+            
+            Object.keys(ownershipGroups).sort().forEach(group => {
+                const items = ownershipGroups[group];
+                const itemCount = items.length;
+                
+                html += `
+                    <div class="card ${deptClass}" onclick="showItems('${department.replace(/'/g, "\\'")}', '${group.replace(/'/g, "\\'")}')">
+                        <div class="card-header">
+                            <div class="card-title">${group}</div>
+                            <div class="card-count">${itemCount} item${itemCount !== 1 ? 's' : ''}</div>
+                        </div>
+                        <div class="card-arrow">→</div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            container.innerHTML = html;
+        }
+        
+        function showItems(department, ownershipGroup) {
+            currentView = 'items';
+            currentDepartment = department;
+            currentOwnershipGroup = ownershipGroup;
+            updateBreadcrumb();
+            
+            const container = document.getElementById('contentContainer');
+            const items = catalogData[department][ownershipGroup];
+            const deptClass = departmentClasses[department] || '';
+            
+            let html = `<button class="back-button" onclick="showOwnershipGroups('${department.replace(/'/g, "\\'")}')">← Back to Ownership Groups</button>`;
+            html += `<h2 style="margin-bottom: 20px; color: #002649;">${ownershipGroup} - Catalog Items (${items.length})</h2>`;
+            
+            if (items.length === 0) {
+                html += '<div class="no-items">No catalog items in this ownership group</div>';
+            } else {
+                html += '<div class="items-list">';
+                items.forEach(item => {
+                    html += `
+                        <div class="item-card" style="border-left-color: ${getBorderColor(department)};">
+                            <div class="item-title">${item}</div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        function showAllItems() {
+            currentView = 'all-items';
+            currentDepartment = null;
+            currentOwnershipGroup = null;
+            updateBreadcrumb();
+            
+            const container = document.getElementById('contentContainer');
+            let allItems = [];
+            
+            Object.entries(catalogData).forEach(([department, ownershipGroups]) => {
+                Object.entries(ownershipGroups).forEach(([ownershipGroup, items]) => {
+                    items.forEach(item => {
+                        allItems.push({
+                            name: item,
+                            department: department,
+                            ownershipGroup: ownershipGroup
+                        });
+                    });
+                });
+            });
+            
+            allItems.sort((a, b) => a.name.localeCompare(b.name));
+            
+            let html = `<button class="back-button" onclick="showDepartments()">← Back to Departments</button>`;
+            html += `<h2 style="margin-bottom: 20px; color: #002649;">All Catalog Items (${allItems.length})</h2>`;
+            html += '<div class="items-list">';
+            
+            allItems.forEach(item => {
+                html += `
+                    <div class="item-card" style="border-left-color: ${getBorderColor(item.department)};">
+                        <div class="item-title">${item.name}</div>
+                        <div class="item-meta">
+                            <span>🏢 ${item.department}</span>
+                            <span>→</span>
+                            <span>📁 ${item.ownershipGroup}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            container.innerHTML = html;
+        }
+        
+        function updateBreadcrumb() {
+            const breadcrumb = document.getElementById('breadcrumb');
+            let html = '<span class="breadcrumb-item" onclick="showDepartments()">Home</span>';
+            
+            if (currentDepartment) {
+                html += ' <span class="breadcrumb-separator">›</span> ';
+                if (currentView === 'ownership-groups') {
+                    html += `<span class="breadcrumb-item active">${currentDepartment}</span>`;
+                } else {
+                    html += `<span class="breadcrumb-item" onclick="showOwnershipGroups('${currentDepartment.replace(/'/g, "\\'")}')">${currentDepartment}</span>`;
+                }
+            }
+            
+            if (currentOwnershipGroup) {
+                html += ' <span class="breadcrumb-separator">›</span> ';
+                html += `<span class="breadcrumb-item active">${currentOwnershipGroup}</span>`;
+            }
+            
+            if (currentView === 'all-items') {
+                html += ' <span class="breadcrumb-separator">›</span> ';
+                html += `<span class="breadcrumb-item active">All Items</span>`;
+            }
+            
+            breadcrumb.innerHTML = html;
+        }
+        
+        function getDepartmentItemCount(ownershipGroups) {
+            return Object.values(ownershipGroups).reduce((total, items) => total + items.length, 0);
+        }
+        
+        function getBorderColor(department) {
+            const colors = {
+                'ADESA': '#1e88e5',
+                'Biz Apps': '#26a69a',
+                'Engineering': '#e53935',
+                'Infrastructure': '#fb8c00',
+                'People Ops': '#00897b',
+                'Reconditioning': '#8e24aa',
+                'RFS': '#37474f',
+                'Safe & Secure': '#d81b60',
+                'Tech Services': '#00acc1',
+                'Training/TS-Common': '#5d4037'
+            };
+            return colors[department] || '#fcd549';
+        }
+        
+        // Search functionality
+        document.getElementById('searchBox').addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            
+            if (!searchTerm) {
+                showDepartments();
+                return;
+            }
+            
+            // Search through all items
+            let results = [];
+            Object.entries(catalogData).forEach(([department, ownershipGroups]) => {
+                Object.entries(ownershipGroups).forEach(([ownershipGroup, items]) => {
+                    items.forEach(item => {
+                        const nameMatch = item.toLowerCase().includes(searchTerm);
+                        const groupMatch = ownershipGroup.toLowerCase().includes(searchTerm);
+                        const deptMatch = department.toLowerCase().includes(searchTerm);
+                        
+                        if (nameMatch || groupMatch || deptMatch) {
+                            results.push({
+                                name: item,
+                                department: department,
+                                ownershipGroup: ownershipGroup
+                            });
+                        }
+                    });
+                });
+            });
+            
+            // Display results
+            const container = document.getElementById('contentContainer');
+            let html = `<h2 style="margin-bottom: 20px; color: #002649;">Search Results (${results.length})</h2>`;
+            
+            if (results.length === 0) {
+                html += '<div class="no-items">No results found</div>';
+            } else {
+                html += '<div class="items-list">';
+                results.forEach(item => {
+                    html += `
+                        <div class="item-card" style="border-left-color: ${getBorderColor(item.department)};">
+                            <div class="item-title">${item.name}</div>
+                            <div class="item-meta">
+                                <span>🏢 ${item.department}</span>
+                                <span>→</span>
+                                <span>📁 ${item.ownershipGroup}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+            
+            container.innerHTML = html;
+        });
+    </script>
+</body>
+</html>
